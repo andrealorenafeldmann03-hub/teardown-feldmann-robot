@@ -67,6 +67,7 @@ h2:not(:first-child){margin-top:14px}
 #info h3{margin:2px 0 2px;font-size:16px}
 #info .s{font-size:12px;color:var(--dim);font-family:var(--mono)}
 #info p{font-size:13px;line-height:1.45;margin:7px 0}
+#info table{width:100%;border-collapse:collapse;font-size:12px;margin:6px 0}#info td{padding:3px 2px;border-bottom:1px solid var(--line);vertical-align:top}#info td:last-child{text-align:right;font-family:var(--mono);white-space:nowrap}#info .tot td{font-weight:700;border-bottom:0}
 #info .q{background:var(--accent-soft);border-left:3px solid var(--accent);padding:6px 8px;border-radius:0 6px 6px 0}
 #bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;white-space:nowrap;max-width:calc(100% - 20px);overflow-x:auto}
 #bar button{padding:8px 11px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:14px}
@@ -133,6 +134,8 @@ h2:not(:first-child){margin-top:14px}
     <button data-nope="microfono">Micrófono</button>
     <button data-nope="internet">Internet</button>
   </div>
+  <h2>¿Cuánto sale?</h2>
+  <button id="costbtn" style="width:100%;padding:9px;border:1px solid var(--accent);background:var(--accent-soft);border-radius:8px;cursor:pointer;font-size:13.5px;text-align:left">💲 Ver materiales y costos<br><small style="color:var(--dim)" id="costsum"></small></button>
   <h2>Vista</h2>
   <div class="seg three" id="views">
     <button id="v-armado" data-v="armado" class="on">Armado</button>
@@ -309,6 +312,10 @@ const ACTS=[
   d:'Guía docente. Saber: divisor común mayor. Respuesta esperada: 15 cajas, con 2 lápices y 3 gomas cada una.'},
 ];
 const TIPO_COL={'Enseñanza':'#5b84b1','Fijación':'#6f9a6a','Evaluación':'#9a6a90'};
+const COSTS=[["Placa ESP32-S3 (NodeMCU 44 pines, USB-C)", 1, 33000, 33000, "Cerebro"], ["Pantalla TFT 2,4\" ILI9341 SPI", 1, 22990, 22990, "Cara"], ["Reproductor DFPlayer Mini", 1, 4648, 4648, "Voz"], ["Tarjeta microSD 8 GB", 1, 5900, 5900, "Voz"], ["Parlante 40 mm 3 W 4 Ω", 1, 8397, 8397, "Parlante"], ["Servomotor SG90", 4, 3840, 15360, "Motores"], ["Módulo lector RFID/NFC RC522", 1, 5600, 5600, "Lector"], ["Etiquetas NFC NTAG213 (pack x10)", 1, 8600, 8600, "Lector"], ["Sensor de distancia VL53L0X", 1, 16000, 16000, "Sensor"], ["Pila recargable 18650 2600 mAh", 2, 10665, 21330, "Batería"], ["Portapilas 2 x 18650", 1, 3200, 3200, "Batería"], ["Módulo de carga TP4056 USB-C", 1, 2990, 2990, "Batería"], ["Elevador de tensión MT3608", 1, 2919, 2919, "Batería"], ["Pulsador metálico 16 mm", 2, 6324, 12648, "Botones"], ["Filamento PLA 1,75 mm (340 g de un rollo de 1 kg)", 0.34, 13999, 4760, "Carcasa"], ["Cables Dupont macho-hembra (pack x40)", 1, 2999, 2999, "Cables"]];
+const ECON=[["Filamento PLA", 4760, "Carcasa de cartón reciclado y cajas de leche, pintada"], ["Parlante 40 mm", 8397, "Parlante recuperado de una radio o juguete viejo"], ["Pantalla 2,4\"", 10525, "Pantalla TFT 1,8\" ST7735 ($12.465): ojos más chicos"], ["Pulsadores 16 mm", 8950, "Pulsadores tipo arcade de 24 mm ($1.849 c/u)"], ["Sensor VL53L0X", 12130, "Sensor ultrasónico HC-SR04 ($3.870)"], ["Cables Dupont", 2999, "Cables recuperados de aparatos en desuso"]];
+const COST_TOTAL=COSTS.reduce((a,c)=>a+c[3],0), COST_ECON=COST_TOTAL-ECON.reduce((a,c)=>a+c[1],0);
+const ars=n=>'$ '+Math.round(n).toLocaleString('es-AR');
 const GREET='¡Hola! Soy ARANDU. Apoyá la tarjeta de tu actividad y te leo la consigna.';
 
 // Modelo eléctrico (una sola fuente: panel, gráfico, autonomía)
@@ -781,6 +788,14 @@ function hud(){
   }else b.classList.remove('show');
 }
 const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function showCosts(){
+  const el=$('#info');
+  el.innerHTML=`<div class="k">¿Cuánto sale?</div><h3>${ars(COST_TOTAL)}</h3><div class="s">versión económica: ${ars(COST_ECON)}</div>
+  <table>${COSTS.map(c=>`<tr><td>${c[0]}${c[1]!==1?` <span style="color:var(--mute)">× ${String(c[1]).replace('.',',')}</span>`:''}</td><td>${ars(c[3])}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td>${ars(COST_TOTAL)}</td></tr></table>
+  <p class="s"><b>Versión económica (reciclado):</b> ${ECON.map(e=>e[2]).join(' · ')}.</p>
+  <p class="s">Precios de referencia en pesos de Mercado Libre Argentina y PatagoniaTec, consultados el 2/12/2026. No incluye tornillos ni estaño.</p>`;
+  el.classList.add('show'); el.scrollIntoView({block:'nearest'});
+}
 function showInfo(id){
   const P=PARTS[id]||NOPE[id], el=$('#info');
   if(!P){el.classList.remove('show');return;}
@@ -801,6 +816,8 @@ function setView(v){st.view=v;$$('#views button').forEach(b=>b.classList.toggle(
   if(v==='explode') setCam('explode'); else if(v==='corte') setCam('corte'); else setCam(st.focus?PARTCAM[st.focus]:'tres');}
 $('#parts').innerHTML=Object.entries(PARTS).map(([id,p])=>`<button data-p="${id}"><i style="background:${p.col}"></i><span>${p.n}<small>${p.s}</small></span></button>`).join('');
 $$('#parts button').forEach(b=>b.onclick=()=>{userAct();setFocus(b.dataset.p);});
+$('#costsum').textContent=`Total ${ars(COST_TOTAL)} · económica ${ars(COST_ECON)}`;
+$('#costbtn').onclick=()=>{userAct();setFocus(null,false);showCosts();};
 $$('[data-nope]').forEach(b=>b.onclick=()=>{userAct();setFocus(null,false);showInfo(b.dataset.nope);});
 $$('#views button').forEach(b=>b.onclick=()=>{userAct();setView(b.dataset.v);});
 $$('#cams button').forEach(b=>b.onclick=()=>{userAct();setCam(b.dataset.c);});
@@ -845,11 +862,12 @@ const T=[
   {t:34.5, cap:'¿Te trabaste? Apretás Pista en el pecho: ARANDU señala la tarjeta y te da una ayuda.', click:'#pista', fn:()=>{setFocus('botones',false);setCam('tres');}},
   {t:41.5, cap:'Cambiás a la tarjeta de la Actividad 2 y ARANDU lee la nueva consigna.', click:'#card', fn:()=>{st.cardSel=2;setFocus(null);}},
   {t:50.0, cap:'La maestra aprieta Docente y escucha el saber que se trabaja y la respuesta esperada.', click:'#docente', fn:()=>setFocus('botones',false)},
-  {t:58.0, cap:()=>`Dos pilas 18650 en la base le dan energía: alcanzan para unas ${Math.floor(clases(st.vol))} clases.`, fn:()=>setFocus('bateria')},
-  {t:64.0, cap:'Vista desarmada: estas son todas sus partes.', click:'#v-explode', fn:()=>setFocus(null,false)},
-  {t:71.5, cap:'Vista en corte: la carcasa se vuelve transparente y se ve cómo va todo adentro.', click:'#v-corte'},
-  {t:78.5, cap:'No tiene cámara ni micrófono y no usa internet: no junta datos de los chicos. ARANDU, el robot tutor.', click:'#v-armado', fn:()=>setNear(false)},
-  {t:87.0, end:true},
+  {t:56.5, cap:()=>`Dos pilas 18650 en la base le dan energía: alcanzan para unas ${Math.floor(clases(st.vol))} clases.`, fn:()=>setFocus('bateria')},
+  {t:61.5, cap:()=>`¿Cuánto sale? Unos ${ars(COST_TOTAL)} en total, o ${ars(COST_ECON)} en la versión económica con materiales reciclados.`, click:'#costbtn'},
+  {t:67.0, cap:'Vista desarmada: estas son todas sus partes.', click:'#v-explode', fn:()=>setFocus(null,false)},
+  {t:74.0, cap:'Vista en corte: la carcasa se vuelve transparente y se ve cómo va todo adentro.', click:'#v-corte'},
+  {t:80.5, cap:'No tiene cámara ni micrófono y no usa internet: no junta datos de los chicos. ARANDU, el robot tutor.', click:'#v-armado', fn:()=>setNear(false)},
+  {t:89.0, end:true},
 ];
 function resetSim(){stopAudio();st.near=false;$('#near').classList.remove('on');st.card={n:1,onPad:false,t0:-99,from:'mesa',read:true};st.cardRead=0;st.cardSel=1;
   st.ev={greet:-99,read:-99,pista:-99,docente:-99};st.mode='dormido';}
