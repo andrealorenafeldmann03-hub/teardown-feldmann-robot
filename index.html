@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARANDU · el robot tutor — Simulador Teardown</title>
+<meta name="description" content="Simulador 3D de ARANDU, el robot tutor del aula. Andrea Feldmann · Auxiliar en IA 2026 · IA al Colorado · ISFD y T RFA">
+<style>
+:root{
+  --bg:#f3f2ee; --fg:#17181a; --dim:rgba(23,24,26,.64); --mute:rgba(23,24,26,.42);
+  --line:rgba(23,24,26,.14); --panel:rgba(250,249,246,.94); --accent:#e08a00; --accent-soft:rgba(224,138,0,.14);
+  --mono:ui-monospace,"Cascadia Mono","SF Mono",Consolas,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;color:var(--fg);font-family:var(--sans)}
+#gl{position:fixed;inset:0;display:block;touch-action:none;cursor:grab}
+#gl.drag{cursor:grabbing}
+button{font:inherit;color:inherit}
+header{position:fixed;left:18px;top:14px;right:18px;display:flex;align-items:flex-start;gap:18px;pointer-events:none}
+.title{display:flex;align-items:center;gap:12px}
+.title i{display:block;width:6px;height:38px;background:var(--accent)}
+.title h1{margin:0;font-size:25px;letter-spacing:.02em;font-weight:700}
+.title h1 span{font-weight:400;color:var(--dim)}
+.sub{font-size:13px;color:var(--dim);margin:3px 0 0 18px;letter-spacing:.02em}
+#mode{margin-left:auto;font-family:var(--mono);font-size:12px;padding:7px 11px;border:1px solid var(--line);background:var(--panel);border-radius:6px;white-space:nowrap}
+#mode b{color:var(--accent)}
+aside{position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;backdrop-filter:blur(6px)}
+#left{left:18px;top:86px;width:236px;max-height:calc(100% - 200px);overflow:auto}
+#right{right:18px;top:86px;width:300px;max-height:calc(100% - 200px);overflow:auto}
+h2{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin:4px 0 8px;font-weight:600}
+h2:not(:first-child){margin-top:14px}
+.parts button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:5px 8px;margin:0 0 2px;border:1px solid transparent;background:none;border-radius:7px;cursor:pointer;font-size:13.5px;line-height:1.2}
+.parts button:hover{background:rgba(0,0,0,.04)}
+.parts button.on{border-color:var(--accent);background:var(--accent-soft)}
+.parts button i{width:11px;height:11px;border-radius:3px;flex:none;border:1px solid rgba(0,0,0,.25)}
+.parts button small{display:block;color:var(--mute);font-size:11px}
+.nope{display:flex;gap:5px;flex-wrap:wrap}
+.nope button{font-size:11.5px;padding:4px 7px;border:1px dashed var(--line);border-radius:6px;background:none;color:var(--dim);cursor:pointer;text-decoration:line-through}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.seg.three{grid-template-columns:1fr 1fr 1fr}
+.seg button{padding:7px 4px;border:1px solid var(--line);border-radius:7px;background:#fff;cursor:pointer;font-size:12.5px}
+.seg button.on{background:var(--fg);color:#fff;border-color:var(--fg)}
+.card{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.card:first-child{border:0;padding:0;margin:0}
+.k{font-size:11px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+.v{font-family:var(--mono);font-size:14px}
+.big{font-family:var(--mono);font-size:30px;font-weight:600;letter-spacing:-.01em}
+.big small{font-size:14px;color:var(--dim);font-weight:400}
+#st-mode{display:inline-block;font-family:var(--mono);font-size:12px;padding:3px 8px;border-radius:5px;background:#e7e5df}
+#st-mode.hablando{background:var(--accent);color:#fff}
+#st-mode.despierto{background:#d6e4f0}
+#st-what{font-size:13px;margin-top:6px;line-height:1.35;min-height:2.7em}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin:3px 0}
+.row .v{text-align:right}
+.chip{font-family:var(--mono);font-size:12.5px;padding:2px 7px;border-radius:5px;background:#e7e5df}
+.chip.on{background:#e23d2f;color:#fff}
+.servo{display:grid;grid-template-columns:96px 1fr 52px;gap:6px;align-items:center;font-size:11.5px;margin:3px 0;color:var(--dim)}
+.servo .b{height:8px;background:#e3e1db;border-radius:3px;overflow:hidden}
+.servo .b i{display:block;height:100%;width:0;background:#3b6ea5}
+.servo span:last-child{font-family:var(--mono);text-align:right}
+#gr{width:100%;height:58px;display:block;margin-top:4px}
+.bat{height:10px;border-radius:3px;background:#e3e1db;overflow:hidden;margin:5px 0}
+.bat i{display:block;height:100%;background:#4f8a4b}
+#info{display:none}
+#info.show{display:block}
+#info h3{margin:2px 0 2px;font-size:16px}
+#info .s{font-size:12px;color:var(--dim);font-family:var(--mono)}
+#info p{font-size:13px;line-height:1.45;margin:7px 0}
+#info .q{background:var(--accent-soft);border-left:3px solid var(--accent);padding:6px 8px;border-radius:0 6px 6px 0}
+#bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;white-space:nowrap;max-width:calc(100% - 20px);overflow-x:auto}
+#bar button{padding:8px 11px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:14px}
+#bar button:active{transform:translateY(1px)}
+#bar .sep{width:1px;height:26px;background:var(--line)}
+#cardlbl{font-family:var(--mono);font-size:13px;min-width:34px;text-align:center}
+#near.on{background:#d6f0d4!important;border-color:#7fb27a!important}
+#card{background:#fff3dc!important;border-color:#e2b867!important}
+#pista{background:#f6dc8f!important;border-color:#d9b44a!important}
+#docente{background:#cfe0f2!important;border-color:#86a9cf!important}
+#tour.on,#voz.on{background:var(--fg)!important;color:#fff}
+#bar label{font-size:12.5px;color:var(--dim);display:flex;align-items:center;gap:6px}
+#bar input[type=range]{width:80px;accent-color:var(--accent)}
+#caption{position:fixed;z-index:3;left:50%;bottom:74px;transform:translateX(-50%);max-width:min(760px,calc(100% - 600px));min-width:300px;text-align:center;font-size:17px;line-height:1.4;padding:9px 16px;background:rgba(23,24,26,.86);color:#fff;border-radius:9px;opacity:0;transition:opacity .35s;pointer-events:none}
+#caption.show{opacity:1}
+#bubble{position:fixed;max-width:330px;font-size:14px;line-height:1.4;padding:10px 12px;background:#fff;border:2px solid var(--accent);border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.1);pointer-events:none;opacity:0;transition:opacity .2s;transform:translate(-50%,-100%)}
+#bubble.show{opacity:1}
+#bubble b{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin-bottom:3px}
+#bubble .rest{color:var(--mute)}
+#cursor{position:fixed;left:0;top:0;width:26px;height:26px;pointer-events:none;z-index:9;opacity:0;transition:opacity .3s}
+#cursor svg{filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
+#cursor .ring{position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;border:2px solid var(--accent);opacity:0}
+#cursor.click .ring{animation:ring .5s ease-out}
+@keyframes ring{from{opacity:1;transform:scale(.4)}to{opacity:0;transform:scale(1.6)}}
+#credit{position:fixed;left:18px;bottom:18px;font-size:11px;color:var(--mute);max-width:250px;line-height:1.4}
+#credit b{color:var(--dim)}
+@media (max-width:980px){
+  #left{top:auto;bottom:70px;left:8px;right:8px;width:auto;max-height:none;display:flex;gap:10px;overflow-x:auto;padding:8px}
+  #left h2,#left .nope,#credit{display:none}
+  #left .parts{display:flex;gap:4px}
+  #left .parts button{white-space:nowrap;width:auto;font-size:12px}
+  #left .parts button small{display:none}
+  #left .seg{display:flex;flex:none}
+  #right{top:56px;right:8px;width:150px;padding:8px;max-height:calc(100% - 230px)}
+  #right .hm,#right .bm,#info{display:none!important}
+  #st-what{font-size:11.5px;min-height:0}
+  .big{font-size:20px}
+  header{left:10px;right:10px;top:8px}
+  .title h1{font-size:18px}.title h1 span{font-size:14px}.title i{height:26px}.sub,#mode{display:none}
+  #caption{bottom:136px;max-width:calc(100% - 20px);min-width:0;font-size:13px;width:calc(100% - 20px)}
+  #bar{bottom:8px;padding:6px}
+  #bar button{padding:6px 8px;font-size:12.5px}
+  #bubble{max-width:220px;font-size:12px}
+}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<header>
+  <div>
+    <div class="title"><i></i><h1>ARANDU <span>· el robot tutor</span></h1></div>
+    <div class="sub">Simulador Teardown · <i>arandu</i> = sabiduría en guaraní · Andrea Feldmann</div>
+  </div>
+  <div id="mode"></div>
+</header>
+
+<aside id="left">
+  <h2>Partes</h2>
+  <div class="parts" id="parts"></div>
+  <h2>No tiene (a propósito)</h2>
+  <div class="nope">
+    <button data-nope="camara">Cámara</button>
+    <button data-nope="microfono">Micrófono</button>
+    <button data-nope="internet">Internet</button>
+  </div>
+  <h2>Vista</h2>
+  <div class="seg three" id="views">
+    <button id="v-armado" data-v="armado" class="on">Armado</button>
+    <button id="v-explode" data-v="explode">Desarmado</button>
+    <button id="v-corte" data-v="corte">Corte</button>
+  </div>
+  <h2>Cámara</h2>
+  <div class="seg" id="cams">
+    <button data-c="tres">3/4</button>
+    <button data-c="frente">De frente</button>
+    <button data-c="cara">La cara</button>
+    <button data-c="arriba">Desde arriba</button>
+  </div>
+</aside>
+
+<aside id="right">
+  <div class="card">
+    <div class="row"><span class="k">Estado</span><span id="st-mode">dormido</span></div>
+    <div id="st-what"></div>
+  </div>
+  <div class="card">
+    <div class="row"><span class="k">Distancia</span><span class="chip" id="dist">—</span></div>
+    <div class="row"><span class="k">Tarjeta leída</span><span class="chip" id="rfid">—</span></div>
+    <div class="row hm"><span class="k">Actividad</span><span class="v" id="act" style="font-size:12.5px"></span></div>
+  </div>
+  <div class="card hm">
+    <div class="k" style="margin-bottom:4px">Servomotores (corriente)</div>
+    <div id="servos"></div>
+  </div>
+  <div class="card">
+    <div class="k">Consumo ahora</div>
+    <div class="big" id="i-now">0 <small>mA</small></div>
+    <canvas id="gr" class="hm" width="276" height="58"></canvas>
+  </div>
+  <div class="card">
+    <div class="row"><span class="k">Batería</span><span class="v" id="bat-p"></span></div>
+    <div class="bat"><i id="bat-b"></i></div>
+    <div class="row bm"><span class="k">A este consumo</span><span class="v" id="aut"></span></div>
+    <div class="row bm"><span class="k">Rinde</span><span class="v" id="clases"></span></div>
+  </div>
+  <div class="card hm">
+    <div class="row"><span class="k">Peso total</span><span class="v" id="peso"></span></div>
+    <div class="row"><span class="k">Alto</span><span class="v">26 cm</span></div>
+    <div class="row"><span class="k">Base</span><span class="v">Ø 18 cm</span></div>
+    <div class="row"><span class="k">Contenido</span><span class="v">6.º · Secuencia 3</span></div>
+  </div>
+  <div class="card" id="info"></div>
+</aside>
+
+<div id="bubble"></div>
+<div id="caption"></div>
+
+<div id="bar">
+  <button id="near" title="Simular que un alumno se acerca (N)">🙋 Alguien se acerca</button>
+  <span class="sep"></span>
+  <button id="cprev" title="Tarjeta anterior">◀</button>
+  <span id="cardlbl">A1</span>
+  <button id="cnext" title="Tarjeta siguiente">▶</button>
+  <button id="card" title="Apoyar la tarjeta en el lector (T)">Apoyar tarjeta</button>
+  <span class="sep"></span>
+  <button id="pista" title="Botón Pista (P)">Pista</button>
+  <button id="docente" title="Botón Docente (D)">Docente</button>
+  <span class="sep"></span>
+  <label>Vol. <input id="vol" type="range" min="0" max="100" value="60"></label>
+  <button id="voz" title="Leer los audios con la voz de la compu">🔊 Voz</button>
+  <button id="tour" class="on" title="Recorrido automático">▶ Recorrido</button>
+</div>
+
+<div id="credit"><b>Andrea Feldmann</b> · Trayecto Auxiliar en IA 2026<br>IA al Colorado · ISFD y T «República Federal de Alemania» · El Colorado, Formosa</div>
+
+<div id="cursor"><div class="ring"></div><svg width="26" height="26" viewBox="0 0 26 26"><path d="M3 2 L3 21 L8 16.5 L11.5 24 L15 22.5 L11.6 15.3 L18 15.3 Z" fill="#17181a" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   ARANDU · el robot tutor — simulador Teardown
+   Motor 3D propio en Canvas 2D (sin librerías, anda sin internet).
+   La pose del robot es una función del estado y del tiempo; la corriente
+   de cada servo sale de la velocidad de esa misma pose.
+   ===================================================================== */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const PI=Math.PI, clamp=(x,a,b)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t;
+const sm=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l];};
+const vlerp=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)];
+const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const ACC=hex('#e08a00'), ZERO=[0,0,0];
+// rotaciones
+const Rx=a=>{const c=Math.cos(a),s=Math.sin(a);return [[1,0,0],[0,c,-s],[0,s,c]];};
+const Ry=a=>{const c=Math.cos(a),s=Math.sin(a);return [[c,0,s],[0,1,0],[-s,0,c]];};
+const mm=(A,B)=>A.map(r=>[0,1,2].map(j=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]));
+const mv=(M,v)=>[dot(M[0],v),dot(M[1],v),dot(M[2],v)];
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+const TF=(R=I3,piv=ZERO,off=ZERO)=>({R,piv,off,p:q=>add(add(mv(R,sub(q,piv)),piv),off),n:v=>mv(R,v)});
+const TF0=TF();
+const TFL=(R,org,off=ZERO)=>({R,piv:org,off,p:q=>add(add(mv(R,q),org),off),n:v=>mv(R,v)});
+const bump=(x,a,b,r=0.35)=>sm((x-a)/r)*sm((b-x)/r);
+
+/* ------------------------- DATOS DEL OBJETO ------------------------- */
+const PARTS={
+  cerebro:{n:'Cerebro',s:'placa ESP32-S3',col:'#2f5d8a',g:10,
+    q:'Es la computadora del robot. Recibe lo que leen los sensores, decide qué audio tocar, dibuja los ojos en la pantalla y mueve los motores al ritmo de la voz. Si nadie lo usa, se duerme.',
+    d:'26 × 63 mm · 10 g · 240 MHz, 2 núcleos · despierta ≈ 70 mA',
+    p:'¿Qué cosas tiene que hacer el cerebro al mismo tiempo mientras ARANDU habla?'},
+  pantalla:{n:'Cara',s:'pantalla TFT 2,4" (320 × 240)',col:'#1b2a3a',g:30,
+    q:'La cara de ARANDU es una pantalla: dibuja los ojos, que parpadean y miran, y una boca que se mueve cuando habla. Dormido, cierra los ojos.',
+    d:'2,4 pulgadas · 320 × 240 píxeles · luz de fondo ≈ 60 mA',
+    p:'¿Por qué una cara con ojos ayuda a que un chico preste atención?'},
+  voz:{n:'Reproductor de voz',s:'DFPlayer Mini + microSD 8 GB',col:'#2e6f6a',g:4,
+    q:'Guarda en una microSD todas las consignas, pistas y la guía docente en MP3. ARANDU escribe los textos con IA a partir del diseño curricular y la docente los graba con su voz. No necesita internet.',
+    d:'20 × 20 mm · 8 GB ≈ 270 horas de voz (MP3 64 kbps) · un trimestre ocupa menos de 50 MB',
+    p:'Si en la escuela se corta internet, ¿ARANDU sigue funcionando? ¿Por qué?'},
+  parlante:{n:'Parlante',s:'40 mm · 4 Ω · 3 W',col:'#46474c',g:30,
+    q:'Está en el pecho, detrás de la rejilla. Convierte la señal del reproductor en la voz que escucha toda la mesa de trabajo.',
+    d:'Ø 40 mm · 3 W · se escucha bien en una mesa de 4 a 6 chicos',
+    p:'¿Qué pasa con la batería si subís mucho el volumen? Probalo con el control.'},
+  motores:{n:'Motores',s:'4 servomotores SG90',col:'#3b6ea5',g:36,
+    q:'Dos mueven la cabeza (girar y asentir) y dos mueven los brazos (saludar y señalar). Un servo gira a un ángulo exacto que le pide el cerebro.',
+    d:'SG90 · 9 g c/u · 0–180° · quieto ≈ 8 mA, moviéndose hasta ≈ 220 mA',
+    p:'Mirá el panel de servos: ¿cuál consume más cuando ARANDU saluda?'},
+  lector:{n:'Lector de tarjetas',s:'NFC RC522 + 8 tarjetas',col:'#7a4fa0',g:10,
+    q:'Cada actividad del cuadernillo trae una tarjeta con un chip NFC. Cuando el alumno la apoya en la base, el lector lee su código (A1, A2…) y el cerebro sabe qué consigna leer. No usa cámara.',
+    d:'RC522 · 13,56 MHz · lee a menos de 3 cm · ≈ 13 mA',
+    p:'¿Por qué conviene usar tarjetas y no que el robot “mire” el cuadernillo con una cámara?'},
+  presencia:{n:'Sensor de distancia',s:'VL53L0X (luz infrarroja)',col:'#b0413e',g:2,
+    q:'Está en la frente. Manda un pulso de luz infrarroja y mide cuánto tarda en volver: así sabe si alguien se acercó y lo despierta. Mide distancia, no saca fotos.',
+    d:'mide hasta 2 m · 2 g · ≈ 19 mA midiendo, ≈ 5 mA en espera',
+    p:'¿En qué se diferencia este sensor de una cámara?'},
+  bateria:{n:'Batería y carga',s:'2 pilas 18650 + USB-C',col:'#8597aa',g:100,
+    q:'Dos pilas recargables 18650 en la base, en paralelo. Un módulo las carga por USB-C y otro eleva la tensión a 5 V para los motores.',
+    d:'3,7 V · 5.200 mAh · carga completa ≈ 5 h 30 min (a 1 A)',
+    p:'¿Por qué la batería va en la base y no en la cabeza?'},
+  botones:{n:'Botones',s:'Pista · Docente',col:'#55565b',g:6,
+    q:'Pista (amarillo): ARANDU señala la tarjeta y da una ayuda, sin decir la respuesta. Docente (azul): la maestra escucha el saber que se trabaja y la respuesta esperada.',
+    d:'pulsadores de 16 mm en el pecho',
+    p:'¿Qué botón usarías vos si te trabás en una actividad?'},
+  carcasa:{n:'Carcasa',s:'impresa en 3D (PLA)',col:'#e9e6df',g:380,
+    q:'Cabeza, cuerpo, brazos y base impresos en 3D. El frente del pecho se saca con 4 tornillos para cambiar la microSD cuando cambia el trimestre.',
+    d:'≈ 340 g de PLA + 40 g de cables y tornillos',
+    p:'¿Con qué material reciclado se podría armar la carcasa?'},
+};
+const NOPE={
+  camara:{n:'Cámara: no tiene',s:'decisión de diseño',q:'ARANDU sabe qué actividad es por la tarjeta y sabe si hay alguien por el sensor de distancia. No saca fotos ni videos de los chicos.',d:'Ley 25.326 de Protección de Datos Personales: lo más seguro es no juntar datos que no hacen falta.',p:'¿Qué datos podría juntar un robot con cámara en un aula?'},
+  microfono:{n:'Micrófono: no tiene',s:'decisión de diseño',q:'Se maneja con la tarjeta y dos botones. No escucha ni graba lo que se dice en el aula.',d:'Sin micrófono no hay grabaciones que guardar, cuidar ni borrar.',p:'Si tuviera micrófono, ¿cómo se debería avisar a las familias?'},
+  internet:{n:'Internet: no lo necesita',s:'decisión de diseño',q:'Todos los audios están en la microSD. Funciona igual en una escuela rural sin conexión, y no manda datos a ningún lado.',d:'El wifi de la placa queda apagado: además ahorra batería.',p:'¿Qué ventaja tiene esto para las escuelas de El Colorado?'},
+};
+const ACTS=[
+ {tipo:'Enseñanza', c:'Actividad 1. En la feria de El Colorado arman bolsitas de 6 mandarinas. ¿Se pueden armar bolsitas justas con 48 mandarinas? ¿Y con 50? Explicá cómo te diste cuenta.',
+  p:'Pista: pensá en la tabla del 6. ¿Aparece el 48? ¿Aparece el 50?',
+  d:'Guía docente. Saber: múltiplos y divisores. Respuesta esperada: con 48 sí, se arman 8 bolsitas, porque 48 es múltiplo de 6. Con 50 no: sobran 2.'},
+ {tipo:'Enseñanza', c:'Actividad 2. Escribí todos los divisores de 12 y todos los divisores de 13. ¿Qué diferencia encontrás?',
+  p:'Pista: probá dividir 12 por 1, por 2, por 3… ¿Cuáles dan resto cero?',
+  d:'Guía docente. Saber: números primos. Respuesta esperada: los divisores de 12 son 1, 2, 3, 4, 6 y 12. Los de 13 son solo 1 y 13: por eso 13 es primo.'},
+ {tipo:'Fijación', c:'Actividad 3. Rodeá los números primos: 2, 9, 11, 15, 17 y 21.',
+  p:'Pista: un número primo tiene solo dos divisores, el 1 y él mismo.',
+  d:'Guía docente. Respuesta esperada: 2, 11 y 17. El 9, el 15 y el 21 tienen otros divisores.'},
+ {tipo:'Fijación', c:'Actividad 4. Dos colectivos salen juntos de la terminal. Uno sale cada 4 minutos y el otro cada 6. ¿Cuándo vuelven a salir juntos?',
+  p:'Pista: anotá los múltiplos de 4 y los de 6, y buscá el primero que se repite.',
+  d:'Guía docente. Saber: múltiplo común menor. Respuesta esperada: a los 12 minutos, porque el m.c.m. entre 4 y 6 es 12.'},
+ {tipo:'Fijación', c:'Actividad 5. Tenés 18 caramelos de miel y 24 de menta. Querés armar la mayor cantidad de bolsitas iguales, sin que sobre nada. ¿Cuántas bolsitas armás?',
+  p:'Pista: buscá un número que divida a 18 y a 24 a la vez. ¿Cuál es el más grande?',
+  d:'Guía docente. Saber: divisor común mayor. Respuesta esperada: 6 bolsitas, cada una con 3 de miel y 4 de menta.'},
+ {tipo:'Fijación', c:'Actividad 6. ¿Es cierto que todos los números pares son múltiplos de 2? Explicalo con tus palabras.',
+  p:'Pista: ¿qué pasa cuando dividís un número par por 2? Mirá el resto.',
+  d:'Guía docente. Respuesta esperada: sí. Un número par se divide por 2 con resto cero, entonces es múltiplo de 2.'},
+ {tipo:'Fijación', c:'Actividad 7. Completá: 35 es múltiplo de… y de… Después escribí tres números que tengan al 7 como divisor.',
+  p:'Pista: ¿en qué tablas aparece el 35? Para la segunda parte, usá la tabla del 7.',
+  d:'Guía docente. Respuesta esperada: 35 es múltiplo de 5 y de 7. Por ejemplo, 14, 21 y 28 tienen al 7 como divisor.'},
+ {tipo:'Evaluación', c:'Actividad 8. Una maestra tiene 30 lápices y 45 gomas. Quiere armar cajas iguales sin que sobre nada. ¿Cuántas cajas puede armar como máximo? ¿Qué lleva cada caja?',
+  p:'Pista: es como la Actividad 5. Buscá el divisor común mayor entre 30 y 45.',
+  d:'Guía docente. Saber: divisor común mayor. Respuesta esperada: 15 cajas, con 2 lápices y 3 gomas cada una.'},
+];
+const TIPO_COL={'Enseñanza':'#5b84b1','Fijación':'#6f9a6a','Evaluación':'#9a6a90'};
+const GREET='¡Hola! Soy ARANDU. Apoyá la tarjeta de tu actividad y te leo la consigna.';
+
+// Modelo eléctrico (una sola fuente: panel, gráfico, autonomía)
+const I_SLEEP=6, I_AWAKE=175, I_SPK=300, SERVO_HOLD=8, SERVO_K=110, SERVO_MAX=220;
+const CAP=5200, USABLE=0.8, BAT_PCT=0.84, SLEEP_AFTER=8;
+const SERVOS=[['cabeza (girar)','yaw'],['cabeza (asentir)','tilt'],['brazo izquierdo','armL'],['brazo derecho','armR']];
+const mAhPorClase=vol=>((I_AWAKE+I_SPK*vol+120)*10+(I_AWAKE+4*SERVO_HOLD)*30)/60;
+const clases=vol=>CAP*USABLE/mAhPorClase(vol);
+
+/* ---------------------------- ESTADO ------------------------------ */
+const st={
+  view:'armado', ex:0, cut:0, focus:null, vol:0.6, voz:false,
+  mode:'dormido', w:0, idleSince:-99, audio:null, pending:null,
+  near:false, nearAt:-99, cardSel:1, card:{n:1,onPad:false,t0:-99,from:'mesa',read:true}, cardRead:0,
+  ev:{greet:-99,read:-99,pista:-99,docente:-99}, pressed:{pista:-9,docente:-9}, pulses:[], servoI:[0,0,0,0],
+};
+const cam={t:[0,120,0],yaw:0.55,pitch:0.32,dist:820};
+const camGoal={...cam,t:[...cam.t]};
+const CAMS={
+  tres:{t:[0,135,10],yaw:0.55,pitch:0.3,dist:650},
+  frente:{t:[0,135,0],yaw:0.0001,pitch:0.12,dist:640},
+  cara:{t:[0,210,0],yaw:0.25,pitch:0.1,dist:380},
+  arriba:{t:[0,60,20],yaw:0.0001,pitch:1.45,dist:700},
+  explode:{t:[0,135,20],yaw:0.62,pitch:0.28,dist:900},
+  corte:{t:[0,135,0],yaw:0.62,pitch:0.3,dist:640},
+};
+const PARTCAM={
+  cerebro:{t:[0,110,-20],yaw:0.9,pitch:0.3,dist:520}, pantalla:CAMS.cara, voz:{t:[0,110,-20],yaw:0.9,pitch:0.3,dist:520},
+  parlante:{t:[0,120,20],yaw:0.45,pitch:0.2,dist:520}, motores:{t:[0,150,0],yaw:0.7,pitch:0.3,dist:600},
+  lector:{t:[0,30,50],yaw:0.5,pitch:0.6,dist:480}, presencia:{t:[0,240,30],yaw:0.45,pitch:0.25,dist:420},
+  bateria:{t:[0,20,0],yaw:0.6,pitch:0.55,dist:520}, botones:{t:[0,70,35],yaw:0.3,pitch:0.2,dist:400},
+  carcasa:CAMS.tres,
+};
+function setCam(c){const g=typeof c==='string'?CAMS[c]:c;camGoal.t=[...g.t];camGoal.yaw=g.yaw;camGoal.pitch=g.pitch;camGoal.dist=g.dist;
+  $$('#cams button').forEach(b=>b.classList.toggle('on',b.dataset.c===c));}
+
+/* --------------------------- MOTOR 3D ----------------------------- */
+const cv=$('#gl'), ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR|0;cv.height=H*DPR|0;cv.style.width=W+'px';cv.style.height=H+'px';}
+addEventListener('resize',resize);resize();
+let FACES=[], LAYER=0, E=[0,0,0], CR,CU,CF, FOC=1, VCX=0, VCY=0;
+const LD=norm([-0.35,0.8,0.55]);
+function face(pts,n,col,part,o={}){FACES.push({pts,n,col,part,a:o.a??1,cull:o.cull??true,bias:o.bias||0,pick:o.pick??true,lit:o.lit,L:o.L??LAYER});}
+function line(pts,col,part,lw=1.2,o={}){FACES.push({line:true,pts,col,part,lw,a:o.a??1,bias:o.bias||0,L:o.L??LAYER});}
+function quadGrid(a,b,c,d,n,col,part,o,maxE){
+  const nu=Math.max(1,Math.ceil(Math.hypot(...sub(b,a))/maxE)), nv=Math.max(1,Math.ceil(Math.hypot(...sub(d,a))/maxE));
+  const P=(u,v)=>vlerp(vlerp(a,b,u),vlerp(d,c,u),v);
+  for(let i=0;i<nu;i++)for(let j=0;j<nv;j++) face([P(i/nu,j/nv),P((i+1)/nu,j/nv),P((i+1)/nu,(j+1)/nv),P(i/nu,(j+1)/nv)],n,col,part,o);
+}
+function box(x0,y0,z0,x1,y1,z1,col,part,o={}){
+  const T=o.tf||TF0, P=(x,y,z)=>T.p([x,y,z]), me=o.maxE||1e9, skip=o.skip||'';
+  const F=[
+    ['top',[P(x0,y1,z0),P(x1,y1,z0),P(x1,y1,z1),P(x0,y1,z1)],[0,1,0]],
+    ['bot',[P(x0,y0,z1),P(x1,y0,z1),P(x1,y0,z0),P(x0,y0,z0)],[0,-1,0]],
+    ['zp',[P(x0,y0,z1),P(x0,y1,z1),P(x1,y1,z1),P(x1,y0,z1)],[0,0,1]],
+    ['zn',[P(x1,y0,z0),P(x1,y1,z0),P(x0,y1,z0),P(x0,y0,z0)],[0,0,-1]],
+    ['xp',[P(x1,y0,z1),P(x1,y1,z1),P(x1,y1,z0),P(x1,y0,z0)],[1,0,0]],
+    ['xn',[P(x0,y0,z0),P(x0,y1,z0),P(x0,y1,z1),P(x0,y0,z1)],[-1,0,0]],
+  ];
+  for(const [nm,p,n] of F){ if(skip.includes(nm)) continue; const c=(o.cols&&o.cols[nm])||col; quadGrid(p[0],p[1],p[2],p[3],T.n(n),c,part,o,me); }
+}
+function cyl(c,axis,r,h,seg,col,part,o={}){
+  const T=o.tf||TF0;
+  const A=axis==='y'?[0,1,0]:axis==='x'?[1,0,0]:[0,0,1], U=axis==='x'?[0,1,0]:[1,0,0], V=axis==='z'?[0,1,0]:axis==='x'?[0,0,1]:[0,0,1];
+  const top=[],bot=[];
+  for(let k=0;k<seg;k++){const a=k/seg*2*PI,rr=add(mul(U,Math.cos(a)*r),mul(V,Math.sin(a)*r));top.push(T.p(add(add(c,rr),mul(A,h/2))));bot.push(T.p(add(add(c,rr),mul(A,-h/2))));}
+  for(let k=0;k<seg;k++){const k1=(k+1)%seg,a=(k+.5)/seg*2*PI;face([bot[k],bot[k1],top[k1],top[k]],T.n(add(mul(U,Math.cos(a)),mul(V,Math.sin(a)))),o.side||col,part,o);}
+  if(!o.noTop) face(top,T.n(A),col,part,o); if(!o.noBot) face(bot.slice().reverse(),T.n(mul(A,-1)),col,part,o);
+}
+function disc(c,nrm,r,seg,col,part,o={}){ // disco plano (en plano XY local de la cara z)
+  const T=o.tf||TF0, pts=[];
+  for(let k=0;k<seg;k++){const a=k/seg*2*PI;pts.push(T.p(add(c,[Math.cos(a)*r*(o.sx||1),Math.sin(a)*r*(o.sy||1),0])));}
+  face(pts,T.n(nrm),col,part,o);
+}
+
+/* --------------------------- POSE DEL ROBOT ------------------------ */
+// Una sola función: dado el tiempo, devuelve los 4 ángulos de servo.
+function pose(t){
+  const w=st.w;
+  let yaw=w*0.16*Math.sin(t*0.55), tilt=lerp(-0.42,0,w), armL=0.1*w, armR=0.1*w;
+  const speaking=st.mode==='hablando'&&st.audio;
+  if(speaking){const e=bump(t,st.audio.t0,st.audio.t0+st.audio.dur,0.5);
+    tilt+=e*0.06*Math.sin(t*4.2); yaw+=e*0.08*Math.sin(t*1.3);
+    armL=lerp(armL,0.45+0.3*Math.sin(t*2.3),e); armR=lerp(armR,0.45+0.3*Math.sin(t*2.3+1.9),e);}
+  const r=bump(t,st.ev.read-0.9,st.ev.read+1.6,0.4); tilt=lerp(tilt,-0.34,r); yaw=lerp(yaw,0,r);
+  const p=bump(t,st.ev.pista,st.ev.pista+4,0.45); armR=lerp(armR,1.15,p); tilt=lerp(tilt,-0.28,p); yaw=lerp(yaw,-0.25,p);
+  const d=bump(t,st.ev.docente,st.ev.docente+4,0.45); armL=lerp(armL,0.75+0.15*Math.sin(t*3),d); armR=lerp(armR,0.75+0.15*Math.sin(t*3+2),d); tilt=lerp(tilt,0.12,d);
+  const g=bump(t,st.ev.greet,st.ev.greet+3.4,0.5); armR=lerp(armR,2.55+0.38*Math.sin((t-st.ev.greet)*9),g); tilt=lerp(tilt,0.1,g); yaw=lerp(yaw,0.12,g);
+  return {yaw,tilt,armL,armR};
+}
+
+/* ------------------------- ARMADO DE ESCENA ------------------------ */
+const INTERNAL=['cerebro','voz','parlante','motores','lector','presencia','bateria'];
+let ANCH={}, WIRES={};
+const pa=part=>!st.focus?1:(part===st.focus?1:0.15);
+const NECK=[0,164,-10], SHL=x=>[x,140,-10];
+function cardPos(now){
+  const c=st.card, MESA=[0,0.6,165], PAD=[0,31.4,64];
+  const tIn=c.from==='pad'?0.6:0;
+  const t=now-c.t0;
+  let p,rot;
+  if(c.from==='pad' && t<tIn){const f=sm(t/tIn); p=vlerp(PAD,MESA,f); p[1]+=Math.sin(f*PI)*45; rot=f;}
+  else if(c.onPad){const f=sm((t-tIn)/1.0); p=vlerp(MESA,PAD,f); p[1]+=Math.sin(f*PI)*60; rot=1-f;}
+  else {p=MESA; rot=1;}
+  const n = (c.from==='pad'&&t<tIn)?c.prev:c.n;
+  return {p,rot,n,arrived:c.onPad&&t>=tIn+1.0,arriveAt:c.t0+tIn+1.0};
+}
+function build(now){
+  FACES=[]; ANCH={}; WIRES={}; LAYER=0;
+  const P=pose(now), e=st.ex;
+  const insideShow = Math.max(st.cut, st.ex>0.05?1:0, (st.focus&&INTERNAL.includes(st.focus))?1:0);
+  const shellA = 1-0.87*Math.max(st.cut,(st.focus&&INTERNAL.includes(st.focus))?1:0);
+  const LS = st.ex>0.05?2:3; // capa de la carcasa: después de lo interno salvo desarmado (todo junto)
+  const shell=p=>pa(p)*shellA;
+  // desplazamientos de la vista desarmada
+  const O={head:[0,95*e,0],neck:[0,45*e,0],armL:[-55*e,0,0],armR:[55*e,0,0],shL:[-24*e,0,0],shR:[24*e,0,0],front:[0,0,95*e],spk:[0,0,60*e],boards:[0,0,-45*e],base:[0,-60*e,0],bat:[0,-30*e,0],rc:[0,-12*e,0]};
+  // transformaciones
+  const headR=mm(Ry(P.yaw),Rx(-P.tilt));
+  const tHead=TFL(headR,NECK,O.head);
+  const tArmL=TF(Rx(-P.armL),SHL(-73),O.armL), tArmR=TF(Rx(-P.armR),SHL(73),O.armR);
+  const tFront=TF(I3,ZERO,O.front), tBase=TF(I3,ZERO,O.base);
+  const T=o=>TF(I3,ZERO,o);
+
+  /* ===== INTERNO (capa 2) ===== */
+  LAYER=2;
+  if(insideShow>0.01){
+    // cerebro ESP32-S3 (vertical, contra la espalda)
+    const tb=T(O.boards);
+    box(-38,70,-48,-12,133,-45.5,'#2f5d8a','cerebro',{a:pa('cerebro'),tf:tb});
+    box(-31,104,-45.5,-19,120,-44.3,'#a3a8ae','cerebro',{a:pa('cerebro'),tf:tb});
+    box(-33,124,-45.5,-17,131,-44.6,'#d9b44a','cerebro',{a:pa('cerebro'),tf:tb});
+    ANCH.cerebro=tb.p([-25,100,-44]);
+    // reproductor DFPlayer + microSD
+    box(2,96,-48,22,116,-45.5,'#2e6f6a','voz',{a:pa('voz'),tf:tb});
+    box(6,100,-45.5,18,112,-44,'#b8bcc2','voz',{a:pa('voz'),tf:tb});
+    box(7,90,-45.2,17,101,-44.4,'#1d1e22','voz',{a:pa('voz'),tf:tb});
+    ANCH.voz=tb.p([12,106,-44]);
+    // parlante detrás de la rejilla
+    const ts=T(O.spk);
+    cyl([0,118,22],'z',20,16,24,'#46474c','parlante',{a:pa('parlante'),tf:ts,side:'#2f3034'});
+    cyl([0,118,30.5],'z',8,1,16,'#7b7c82','parlante',{a:pa('parlante'),tf:ts});
+    ANCH.parlante=ts.p([0,118,31]);
+    // servos: cuello (girar) y hombros
+    const SV='#3b6ea5', tn=T(O.neck);
+    box(-11,132,-21,11,154,-1,SV,'motores',{a:pa('motores'),tf:tn});
+    cyl([0,157,-10],'y',4,6,10,'#f2f2f2','motores',{a:pa('motores'),tf:tn});
+    const tsl=T(O.shL), tsr=T(O.shR);
+    box(-58,128,-21,-46,152,-1,SV,'motores',{a:pa('motores'),tf:tsl});
+    box(46,128,-21,58,152,-1,SV,'motores',{a:pa('motores'),tf:tsr});
+    cyl([-60,140,-10],'x',4,4,10,'#f2f2f2','motores',{a:pa('motores'),tf:tsl});
+    cyl([60,140,-10],'x',4,4,10,'#f2f2f2','motores',{a:pa('motores'),tf:tsr});
+    ANCH.motores=tsr.p([52,152,-10]);
+    // lector NFC en la base, debajo del círculo
+    const tr=T(O.rc);
+    box(-22,26,38,22,27.4,88,'#7a4fa0','lector',{a:pa('lector'),tf:tr});
+    line([[-17,27.6,43],[17,27.6,43],[17,27.6,83],[-17,27.6,83],[-17,27.6,43]].map(tr.p),'#d9b44a','lector',1.5,{a:pa('lector')});
+    ANCH.lector=tr.p([18,27.6,80]);
+    // batería: 2 pilas 18650 + módulos
+    const tba=T(O.bat);
+    box(-36,2,-48,36,4,-6,'#2b2c30','bateria',{a:pa('bateria'),tf:tba});
+    cyl([0,13.5,-36],'x',9.25,65,16,'#5c7fa8','bateria',{a:pa('bateria'),tf:tba,side:'#4f6f95'});
+    cyl([0,13.5,-17],'x',9.25,65,16,'#5c7fa8','bateria',{a:pa('bateria'),tf:tba,side:'#4f6f95'});
+    box(40,3,-40,66,7,-14,'#2b4f9e','bateria',{a:pa('bateria'),tf:tba});
+    box(-6,5,-92,6,10,-82,'#c3c7cc','bateria',{a:pa('bateria'),tf:tba});
+    ANCH.bateria=tba.p([0,23,-26]);
+  }
+  // cabeza por dentro: placa de la pantalla, sensor y servo de asentir
+  if(insideShow>0.01){
+    box(-50,14,30,50,82,37,'#2a3c4f','pantalla',{a:pa('pantalla'),tf:tHead,L:2});
+    box(-9,82,38,9,90,43,'#b0413e','presencia',{a:pa('presencia'),tf:tHead});
+    box(-11,8,-21,11,30,-1,'#3b6ea5','motores',{a:pa('motores'),tf:tHead});
+  }
+  // cables
+  const W_=[
+    ['tof-esp','#b0413e',tHead.p([0,82,36]),T(O.boards).p([-30,132,-45])],
+    ['rc-esp','#7a4fa0',T(O.rc).p([0,28,40]),T(O.boards).p([-25,71,-45])],
+    ['btn-esp','#55565b',tFront.p([0,64,30]),T(O.boards).p([-14,90,-45])],
+    ['esp-dfp','#2e6f6a',T(O.boards).p([-12,105,-45]),T(O.boards).p([3,106,-45])],
+    ['dfp-spk','#46474c',T(O.boards).p([12,97,-45]),T(O.spk).p([0,105,15])],
+    ['esp-scr','#2a3c4f',T(O.boards).p([-25,133,-45]),tHead.p([0,20,30])],
+    ['esp-srv','#3b6ea5',T(O.boards).p([-15,130,-45]),T(O.neck).p([0,135,-12])],
+    ['bat-esp','#c0392b',T(O.bat).p([20,22,-20]),T(O.boards).p([-36,72,-45])],
+  ];
+  for(const [id,col,a,b] of W_){
+    const mid=add(vlerp(a,b,0.5),[0,6+10*e,6]);
+    const pts=[]; for(let k=0;k<=8;k++){const t=k/8;pts.push(vlerp(vlerp(a,mid,t),vlerp(mid,b,t),t));}
+    WIRES[id]=pts;
+    if(insideShow>0.5) line(pts,col,'cable',1.4,{a:st.focus?0.3:0.8,L:2});
+  }
+
+  /* ===== CARCASA Y EXTERIOR ===== */
+  LAYER=LS;
+  const cc=PARTS.carcasa.col, sA=shell('carcasa');
+  // base
+  cyl([0,15,0],'y',90,30,40,cc,'carcasa',{a:sA,tf:tBase,side:'#d9d5cc'});
+  // círculo del lector + aro de luz
+  const readGlow=bump(now,st.ev.read-0.2,st.ev.read+1.2,0.2);
+  disc([0,0,0],[0,0,1],22,28,readGlow>0.05?'#f2b632':'#c7c2b8','lector',{a:Math.max(sA,0.5)*pa('lector'),tf:TF(Rx(-PI/2),ZERO,add([0,30.3,64],O.base)),bias:1,L:LS+0.2});
+  disc([0,0,0],[0,0,1],17,28,'#ece9e1','lector',{a:Math.max(sA,0.5)*pa('lector'),tf:TF(Rx(-PI/2),ZERO,add([0,30.5,64],O.base)),bias:2,L:LS+0.3});
+  ANCH.lectorPad=add([0,31,64],O.base);
+  // cuerpo (sin frente) + frente desmontable
+  box(-60,30,-55,60,150,31,cc,'carcasa',{a:sA,maxE:32,skip:'zp'});
+  box(-60,30,31,60,150,35,cc,'carcasa',{a:sA,maxE:32,tf:tFront,cols:{zp:'#f1eee8'}});
+  // rejilla del parlante
+  for(let r=0;r<4;r++){const n=[1,7,13,19][r],rad=[0,6,11.5,17][r];for(let k=0;k<n;k++){const a=k/n*2*PI;
+    disc([Math.cos(a)*rad,118+Math.sin(a)*rad,35.2],[0,0,1],1.5,6,'#3a3b3f','carcasa',{a:sA,tf:tFront,bias:2,pick:false,L:LS+0.3});}}
+  // botones en el pecho
+  const dp=k=>(now-st.pressed[k])<0.25?-2:0;
+  const bA=pa('botones')*Math.max(shellA,0.4);
+  cyl([-24,64,36.2],'z',10,2.4,22,'#2b2c30','botones',{a:bA,tf:tFront,L:LS+0.3});
+  cyl([-24,64,39.2+dp('pista')],'z',8,3.6,22,'#e9bd3f','botones',{a:bA,tf:tFront,side:'#b48f27',L:LS+0.4});
+  cyl([24,64,36.2],'z',10,2.4,22,'#2b2c30','botones',{a:bA,tf:tFront,L:LS+0.3});
+  cyl([24,64,39.2+dp('docente')],'z',8,3.6,22,'#3b6ea5','botones',{a:bA,tf:tFront,side:'#2a527d',L:LS+0.4});
+  ANCH.botones=tFront.p([0,64,41]); ANCH.pista=tFront.p([-24,64,41]);
+  ANCH.pecho=tFront.p([0,88,35.5]);
+  ANCH.carcasa=[-60,40,31];
+  // cuello
+  cyl([0,157,-10],'y',15,14,20,'#cfcac0','carcasa',{a:sA,tf:T(O.head)});
+  // brazos
+  for(const [tA,sx] of [[tArmL,-73],[tArmR,73]]){
+    cyl([sx,140,-10],'x',13,16,18,cc,'carcasa',{a:sA,tf:tA,side:'#d9d5cc'});
+    box(sx-11,48,-21,sx+11,140,1,cc,'carcasa',{a:sA,tf:tA,maxE:30});
+    cyl([sx,46,-10],'x',13,20,18,'#d6d2c8','carcasa',{a:sA,tf:tA});
+  }
+  // cabeza (orejas en los costados)
+  box(-66,0,-47,66,96,47,cc,'carcasa',{a:sA,tf:tHead,maxE:34,skip:'zp'});
+  box(-66,0,40,66,96,47,cc,'carcasa',{a:sA,tf:tHead,maxE:34,skip:'xp xn top bot zn'});
+  cyl([-69,50,0],'x',16,6,20,'#d6d2c8','carcasa',{a:sA,tf:tHead});
+  cyl([69,50,0],'x',16,6,20,'#d6d2c8','carcasa',{a:sA,tf:tHead});
+  cyl([-72,50,0],'x',7,2,16,'#e08a00','carcasa',{a:sA,tf:tHead,lit:0.05});
+  cyl([72,50,0],'x',7,2,16,'#e08a00','carcasa',{a:sA,tf:tHead,lit:0.05});
+  // pantalla (cara)
+  LAYER=LS+0.5;
+  const scA=pa('pantalla')*Math.max(shellA,0.85);
+  box(-52,13,47,52,84,48.2,'#1b2a3a','pantalla',{a:scA,tf:tHead,skip:'zn'});
+  LAYER=LS+0.55; // ojos y boca: dependen del estado
+  const awake=st.w, blinkT=(now%3.7), blink=blinkT<0.14?Math.sin(blinkT/0.14*PI):0;
+  const look = bump(now,st.ev.read-0.9,st.ev.read+1.6,0.4)*-9 + bump(now,st.ev.pista,st.ev.pista+4,0.4)*-6;
+  const lookX = bump(now,st.ev.pista,st.ev.pista+4,0.4)*-8;
+  const eyeH=lerp(1.6,13,awake)*(1-0.9*blink), eyeCol=awake>0.5?'#9ee7ff':'#5d7f96';
+  for(const ex of [-22,22]) disc([ex+lookX,54+look,48.4],[0,0,1],11,20,eyeCol,'pantalla',{a:scA,tf:tHead,sy:eyeH/11,bias:2,lit:0.15});
+  if(awake>0.5) for(const ex of [-22,22]) disc([ex+lookX+3,57+look,48.6],[0,0,1],2.6,10,'#ffffff','pantalla',{a:scA*clamp(eyeH/13,0,1),tf:tHead,bias:3,lit:0.2});
+  const speaking=st.mode==='hablando'&&st.audio;
+  const mouthH = speaking? 2.5+7*Math.abs(Math.sin(now*11)*Math.sin(now*3.7)) : (awake>0.5?2.4:1.4);
+  box(-15,27-mouthH/2,48.3,15,27+mouthH/2,48.5,awake>0.5?'#9ee7ff':'#5d7f96','pantalla',{a:scA,tf:tHead,bias:2,skip:'zn',lit:0.15});
+  LAYER=LS+0.5; ANCH.pantalla=tHead.p([40,75,49]); ANCH.boca=tHead.p([0,96,0]);
+  // sensor de distancia (frente)
+  box(-9,86,47,9,93,49.5,'#2b2c30','presencia',{a:pa('presencia')*Math.max(shellA,0.7),tf:tHead,skip:'zn'});
+  disc([-3.5,89.5,49.7],[0,0,1],1.8,8,'#b0413e','presencia',{a:pa('presencia'),tf:tHead,bias:2});
+  disc([3.5,89.5,49.7],[0,0,1],1.8,8,'#b0413e','presencia',{a:pa('presencia'),tf:tHead,bias:2});
+  ANCH.presencia=tHead.p([0,93,50]);
+  // haz infrarrojo
+  LAYER=LS+0.8;
+  {const o=tHead.p([0,89.5,50]), fwd=norm(tHead.n([0,-0.18,1])), L=st.near?320:170;
+   const up=norm(tHead.n([0,1,0])), rt=norm(tHead.n([1,0,0])), endc=add(o,mul(fwd,L)), r=L*0.18;
+   const ring=[];for(let k=0;k<12;k++){const a=k/12*2*PI;ring.push(add(endc,add(mul(rt,Math.cos(a)*r),mul(up,Math.sin(a)*r))));}
+   const bA=(st.near?0.09:0.035)*pa('presencia')*(st.ex>0.3?0:1);
+   for(let k=0;k<12;k++) face([o,ring[k],ring[(k+1)%12]],[0,1,0],'#e23d2f','presencia',{a:bA,cull:false,pick:false,lit:0.3});
+   ANCH.beamEnd=endc; ANCH.beamOn=bA>0.01;}
+  // tarjeta
+  LAYER=LS+0.6;
+  {const C=cardPos(now), tc=TIPO_COL[ACTS[C.n-1].tipo];
+   const tC=TF(Ry(C.rot*0.35),[0,0,0],add(C.p, C.arrived||st.card.onPad?O.base:ZERO));
+   box(-25,0,-25,25,1.4,25,'#fbfaf5','lector',{a:pa('lector'),tf:tC,cols:{top:'#fbfaf5'}});
+   face([[-25,1.5,-25],[25,1.5,-25],[25,1.5,-10],[-25,1.5,-10]].map(tC.p),[0,1,0],tc,'lector',{a:pa('lector'),tf:tC,bias:1,L:LS+0.65});
+   disc([0,0,0],[0,0,1],7,16,'#d9b44a','lector',{a:pa('lector'),tf:TF(mm(tC.R,Rx(-PI/2)),ZERO,tC.p([10,1.55,10])),bias:1,L:LS+0.65});
+   ANCH.cardC=tC.p([-8,1.6,8]); ANCH.cardN=C.n;}
+
+  // pulsos
+  for(const p of st.pulses){const f=(now-p.t0)/p.dur; if(f<0||f>1) continue; const pts=WIRES[p.w]; if(!pts) continue;
+    const idx=f*(pts.length-1),k=Math.min(pts.length-2,Math.floor(idx)),q=vlerp(pts[k],pts[k+1],idx-k);
+    FACES.push({dot:true,p:q,part:'cable',a:1,bias:0,L:9});}
+}
+
+/* ----------------------------- RENDER ------------------------------ */
+let DRAWN=[];
+function projectP(p){const v=sub(p,E), z=dot(v,CF); if(z<5) return null; return [VCX+dot(v,CR)*FOC/z, VCY-dot(v,CU)*FOC/z, z];}
+const ff=()=>getComputedStyle(document.body).fontFamily;
+function viewport(){
+  const mob=innerWidth<=980;
+  const l=mob?0:272, r=mob?150:336, t=mob?60:70, b=mob?150:80;
+  VCX=l+(W-l-r)/2; VCY=t+(H-t-b)*0.5;
+  FOC=Math.min(W-l-r,(H-t-b)*1.6)*1.25;
+}
+function render(now){
+  viewport();
+  E=add(cam.t,[Math.sin(cam.yaw)*Math.cos(cam.pitch)*cam.dist, Math.sin(cam.pitch)*cam.dist, Math.cos(cam.yaw)*Math.cos(cam.pitch)*cam.dist]);
+  CF=norm(sub(cam.t,E)); CR=norm(cross(CF,[0,1,0])); CU=cross(CR,CF);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const g=ctx.createRadialGradient(VCX,VCY,50,VCX,VCY,Math.max(W,H)*0.8);
+  g.addColorStop(0,'#fbfaf7'); g.addColorStop(1,'#e9e7e1'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  // mesa: sombra
+  const shY=-60*st.ex, sh=[];for(let k=0;k<24;k++){const a=k/24*2*PI;sh.push(projectP([Math.cos(a)*120,shY,Math.sin(a)*120+15]));}
+  if(sh.every(Boolean)){ctx.fillStyle='rgba(60,50,30,.09)';ctx.beginPath();sh.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.filter='blur(12px)';ctx.fill();ctx.filter='none';}
+  const list=[];
+  for(const f of FACES){
+    if(f.a<=0.01) continue;
+    if(f.dot){const p=projectP(f.p);if(p) list.push({f,d:p[2],sp:[p]});continue;}
+    let c=[0,0,0]; for(const p of f.pts) c=add(c,p); c=mul(c,1/f.pts.length);
+    if(!f.line){let n=f.n; const toE=sub(E,c);
+      if(f.cull && dot(n,toE)<=0) continue;
+      if(!f.cull && dot(n,toE)<0) n=mul(n,-1);
+      f._k=0.6+0.4*Math.max(0,dot(norm(n),LD))+(f.lit||0);}
+    const sp=[]; let ok=true, d=0;
+    for(const p of f.pts){const q=projectP(p); if(!q){ok=false;break;} sp.push(q); d+=q[2];}
+    if(!ok) continue;
+    list.push({f,d:d/sp.length-f.bias,sp});
+  }
+  list.sort((a,b)=>(a.f.L-b.f.L)||(b.d-a.d));
+  DRAWN=list; ctx.lineJoin='round';
+  for(const it of list){
+    const f=it.f, sp=it.sp, foc=st.focus&&f.part===st.focus;
+    if(f.dot){ctx.globalAlpha=1;ctx.fillStyle='#e08a00';ctx.beginPath();ctx.arc(sp[0][0],sp[0][1],4.5,0,7);ctx.fill();ctx.fillStyle='rgba(224,138,0,.25)';ctx.beginPath();ctx.arc(sp[0][0],sp[0][1],10,0,7);ctx.fill();continue;}
+    ctx.globalAlpha=f.a; ctx.beginPath(); sp.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));
+    if(f.line){ctx.strokeStyle=f.col;ctx.lineWidth=f.lw;ctx.stroke();continue;}
+    ctx.closePath();
+    let col=hex(f.col);
+    if(foc) col=[lerp(col[0],ACC[0],0.4),lerp(col[1],ACC[1],0.4),lerp(col[2],ACC[2],0.4)];
+    const k=Math.min(1.1,f._k), fs=`rgb(${Math.min(255,col[0]*k)|0},${Math.min(255,col[1]*k)|0},${Math.min(255,col[2]*k)|0})`;
+    ctx.fillStyle=fs; ctx.fill(); ctx.strokeStyle=fs; ctx.lineWidth=0.7; ctx.stroke();
+    if(foc){ctx.strokeStyle='rgba(224,138,0,.85)';ctx.lineWidth=1;ctx.stroke();}
+  }
+  ctx.globalAlpha=1;
+  drawOverlays(now);
+}
+
+/* ---------------------- RÓTULOS, ONDAS, TEXTOS --------------------- */
+function labelBox(qx,qy,x,y,side,title,sub,acc){
+  const F=ff(); ctx.font='600 14px '+F; const w1=ctx.measureText(title).width; ctx.font='12px '+F; const w2=ctx.measureText(sub).width;
+  const bw=Math.max(w1,w2)+14; let bx=side<0?x-bw:x; bx=clamp(bx,6,W-bw-6); const by=y-19;
+  ctx.strokeStyle=acc?'#e08a00':'rgba(23,24,26,.5)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(qx,qy);ctx.lineTo(side<0?bx+bw:bx,y);ctx.stroke();
+  ctx.fillStyle=acc?'#e08a00':'#17181a';ctx.beginPath();ctx.arc(qx,qy,3.2,0,7);ctx.fill();
+  ctx.fillStyle='rgba(250,249,246,.95)';ctx.strokeStyle=acc?'#e08a00':'rgba(23,24,26,.18)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.roundRect(bx,by,bw,38,6);ctx.fill();ctx.stroke();
+  ctx.textBaseline='middle';ctx.fillStyle='#17181a';ctx.font='600 14px '+F;ctx.fillText(title,bx+7,by+12);
+  ctx.fillStyle='rgba(23,24,26,.6)';ctx.font='12px '+F;ctx.fillText(sub,bx+7,by+28);
+}
+const SIDE={carcasa:-1,botones:-1,parlante:-1,pantalla:1,presencia:-1,cerebro:-1,voz:1,motores:1,lector:1,bateria:1};
+function layoutLabels(){
+  const items=[];
+  for(const id of Object.keys(PARTS)){ if(!ANCH[id]) continue; const q=projectP(ANCH[id]); if(q) items.push({id,q,side:SIDE[id]}); }
+  for(const side of [-1,1]){
+    const L=items.filter(i=>i.side===side).sort((a,b)=>a.q[1]-b.q[1]);
+    let y=110; for(const it of L){it.y=Math.max(it.q[1],y); y=it.y+48;}
+    const over=y-48-(H-150); if(over>0) L.forEach(it=>it.y-=over);
+    for(const it of L){const x=side<0?Math.min(it.q[0]-60,VCX-150):Math.max(it.q[0]+60,VCX+150);
+      labelBox(it.q[0],it.q[1],x,it.y,side,PARTS[it.id].n,PARTS[it.id].s,st.focus===it.id);}
+  }
+}
+function drawOverlays(now){
+  const F=ff();
+  // ARANDU en el pecho
+  if(ANCH.pecho && (!st.focus||st.focus==='carcasa') && st.cut<0.5){const q=projectP(ANCH.pecho); if(q && E[2]>ANCH.pecho[2]){const s=clamp(FOC/q[2]*11,8,30);
+    ctx.fillStyle='rgba(23,24,26,.75)';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`800 ${s}px ${F}`;ctx.fillText('ARANDU',q[0],q[1]);ctx.textAlign='left';}}
+  // código de la tarjeta
+  if(ANCH.cardC && (!st.focus||st.focus==='lector')){const q=projectP(ANCH.cardC); if(q){const s=clamp(FOC/q[2]*12,8,26);
+    ctx.fillStyle='#17181a';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`800 ${s}px ${F}`;ctx.fillText('A'+ANCH.cardN,q[0],q[1]);ctx.textAlign='left';}}
+  // haz: distancia
+  if(ANCH.beamOn && st.near){const q=projectP(ANCH.beamEnd); if(q){ctx.fillStyle='#b0413e';ctx.font='600 13px '+F;ctx.textAlign='center';ctx.fillText('alumno a 45 cm',q[0],q[1]);ctx.textAlign='left';}}
+  // ondas del parlante
+  if(st.mode==='hablando'){const q=projectP(ANCH.parlante||[0,118,36]); const q2=projectP(add([0,118,36],[0,0,95*st.ex])); const Q=q2||q; if(Q){
+    for(let j=0;j<3;j++){const f=((now*1.6)+j/3)%1;ctx.strokeStyle=`rgba(224,138,0,${(1-f)*0.8})`;ctx.lineWidth=2.2;
+      ctx.beginPath();ctx.arc(Q[0],Q[1],16+f*70,-PI*0.25,PI*0.25);ctx.stroke();ctx.beginPath();ctx.arc(Q[0],Q[1],16+f*70,PI*0.75,PI*1.25);ctx.stroke();}}}
+  // rótulos
+  if(st.ex>0.6||st.cut>0.6) layoutLabels();
+  else if(st.focus && PARTS[st.focus] && ANCH[st.focus]){const q=projectP(ANCH[st.focus]); if(q){const side=SIDE[st.focus];
+    labelBox(q[0],q[1],q[0]+side*120,q[1]-40,side,PARTS[st.focus].n,PARTS[st.focus].s,true);}}
+}
+
+/* --------------------------- DISPOSITIVO --------------------------- */
+let NOW=0;
+const words=t=>t.split(/\s+/).length;
+function pulse(seq,t0=NOW){seq.forEach((w,i)=>st.pulses.push({w,t0:t0+i*0.38,dur:0.42}));st.pulses=st.pulses.filter(p=>NOW-p.t0<4);}
+function speak(kind,text,label){
+  st.pending=null; st.mode='hablando'; st.audio={kind,text,label,t0:NOW,dur:1.2+words(text)*0.36};
+  pulse(['dfp-spk']);
+  if(st.voz && 'speechSynthesis' in window){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='es-AR';
+    const v=speechSynthesis.getVoices().find(v=>/^es/i.test(v.lang)); if(v) u.voice=v; u.volume=Math.max(0.05,st.vol); speechSynthesis.speak(u);}catch(e){}}
+}
+function stopAudio(){st.audio=null;st.pending=null;if(st.mode==='hablando'){st.mode='despierto';st.idleSince=NOW;} try{speechSynthesis.cancel();}catch(e){}}
+function wake(){ if(st.mode==='dormido'){st.mode='despierto';return 0.5;} return 0.1; }
+function setNear(v){
+  if(v===st.near) return; st.near=v; st.nearAt=NOW;
+  if(v){ pulse(['tof-esp']); const was=st.mode==='dormido'; const d=wake(); pulse(['esp-scr','esp-srv'],NOW+0.4);
+    if(was){ st.ev.greet=NOW+d+0.3; st.pending={at:NOW+d+0.5,fn:()=>speak('saludo',GREET,'Saludo')}; } }
+  else st.idleSince=Math.max(st.idleSince,NOW);
+  $('#near').classList.toggle('on',v);
+}
+function placeCard(n){
+  const c=st.card;
+  if(c.onPad){ c.prev=c.n; c.from='pad'; } else c.from='mesa';
+  c.n=n; c.onPad=true; c.t0=NOW; c.read=false;
+  stopAudio();
+}
+function request(kind){
+  st.pressed[kind]=NOW; pulse(['btn-esp','esp-dfp','dfp-spk']);
+  const d=wake(), p=st.cardRead;
+  st.ev[kind]=NOW+d;
+  st.pending={at:NOW+d+0.5,fn:()=>{
+    if(p<1) speak('aviso','Primero apoyá la tarjeta de una actividad en el círculo de la base.','Aviso');
+    else if(kind==='pista') speak('pista',ACTS[p-1].p,`Pista · Actividad ${p}`);
+    else speak('docente',ACTS[p-1].d,`Docente · Actividad ${p}`);
+  }};
+}
+function updateDevice(dt){
+  // tarjeta llega al lector → lectura
+  const C=cardPos(NOW);
+  if(st.card.onPad && !st.card.read && C.arrived){
+    st.card.read=true; st.cardRead=st.card.n; st.ev.read=NOW;
+    pulse(['rc-esp','esp-dfp','dfp-spk']);
+    const d=wake(), n=st.card.n;
+    st.pending={at:NOW+d+0.6,fn:()=>speak('consigna',ACTS[n-1].c,`Consigna · Actividad ${n}`)};
+  }
+  if(st.pending && NOW>=st.pending.at){const f=st.pending.fn;st.pending=null;f();}
+  if(st.mode==='hablando' && st.audio){
+    if(Math.random()<dt*2.2) pulse(['dfp-spk']);
+    if(NOW>st.audio.t0+st.audio.dur){st.mode='despierto';st.idleSince=NOW;st.audio=null;}
+  }
+  if(st.mode==='despierto' && !st.pending && !st.near && NOW-Math.max(st.idleSince,st.nearAt)>SLEEP_AFTER) st.mode='dormido';
+  st.w=lerp(st.w,st.mode==='dormido'?0:1,1-Math.exp(-dt*2.5));
+  // corriente de servos: sale de la velocidad de la pose
+  const a=pose(NOW), b=pose(NOW-1/30);
+  SERVOS.forEach(([_,k],i)=>{const om=Math.abs(a[k]-b[k])*30; st.servoI[i]= st.mode==='dormido'&&st.w<0.05?0: Math.min(SERVO_MAX,SERVO_HOLD+SERVO_K*om);});
+}
+function current(){
+  const base=st.mode==='dormido'?I_SLEEP:I_AWAKE;
+  const spk=st.mode==='hablando'?I_SPK*st.vol:0;
+  return base+spk+st.servoI.reduce((x,y)=>x+y,0);
+}
+
+/* ------------------------------- HUD ------------------------------- */
+const fmtI=i=>Math.round(i).toString();
+function fmtH(h){ if(h>24*60) return 'más de 2 meses'; if(h>48) return Math.round(h/24)+' días'; const hh=Math.floor(h), mm=Math.round((h-hh)*60); return `${hh} h ${String(mm).padStart(2,'0')} min`; }
+const GR=new Array(240).fill(0); let grT=0, grAcc=0, grN=0;
+$('#servos').innerHTML=SERVOS.map(([n])=>`<div class="servo"><span>${n}</span><div class="b"><i></i></div><span>0</span></div>`).join('');
+$('#peso').textContent=Object.values(PARTS).reduce((s,p)=>s+p.g,0)+' g';
+function hud(){
+  const I=current();
+  $('#st-mode').textContent=st.mode; $('#st-mode').className=st.mode;
+  let what='';
+  if(st.mode==='dormido') what='Durmiendo: ojos cerrados, cabeza gacha y motores sueltos. Se despierta si alguien se acerca o apoyás una tarjeta.';
+  else if(st.mode==='hablando'&&st.audio) what={consigna:`Leyendo la consigna de la Actividad ${st.cardRead}.`,pista:`Señalando la tarjeta y dando una pista de la Actividad ${st.cardRead}.`,docente:`Modo docente: saber y respuesta esperada de la Actividad ${st.cardRead}.`,saludo:'Saludando al alumno que se acercó.',aviso:'Avisando que falta apoyar una tarjeta.'}[st.audio.kind];
+  else if(st.pending) what='Despierto: buscando el audio en la microSD…';
+  else if(st.card.onPad&&!st.card.read) what='La tarjeta se acerca al lector…';
+  else what=st.near?'Despierto: hay alguien cerca, espera una tarjeta o un botón.':`Esperando. Si no hay nadie, se duerme en ${Math.max(0,Math.ceil(SLEEP_AFTER-(NOW-Math.max(st.idleSince,st.nearAt))))} s (en el aula: 2 min).`;
+  $('#st-what').textContent=what;
+  $('#dist').textContent=st.near?'45 cm':'nadie (> 2 m)'; $('#dist').classList.toggle('on',st.near);
+  $('#rfid').textContent=st.cardRead?'A'+st.cardRead:'—'; $('#rfid').classList.toggle('on',!!st.cardRead&&NOW-st.ev.read<1.5);
+  $('#act').textContent=st.cardRead?`Actividad ${st.cardRead} · ${ACTS[st.cardRead-1].tipo}`:'ninguna';
+  $('#cardlbl').textContent='A'+st.cardSel;
+  $$('#servos .servo').forEach((el,i)=>{el.querySelector('i').style.width=(st.servoI[i]/SERVO_MAX*100)+'%';el.lastElementChild.textContent=Math.round(st.servoI[i])+' mA';});
+  $('#i-now').innerHTML=`${fmtI(I)} <small>mA</small>`;
+  $('#bat-p').textContent=Math.round(BAT_PCT*100)+' %'; $('#bat-b').style.width=BAT_PCT*100+'%';
+  $('#aut').textContent=fmtH(CAP*BAT_PCT/I);
+  $('#clases').textContent=`≈ ${Math.floor(clases(st.vol))} clases de 40 min`;
+  const g=$('#gr'), c=g.getContext('2d'); if(g.offsetParent){
+    c.clearRect(0,0,g.width,g.height); const mx=1000;
+    c.fillStyle='rgba(224,138,0,.15)';c.strokeStyle='#e08a00';c.lineWidth=1.6;c.beginPath();
+    GR.forEach((v,i)=>{const x=i/(GR.length-1)*g.width,y=g.height-2-(Math.min(v,mx)/mx)*(g.height-12);i?c.lineTo(x,y):c.moveTo(x,y);});
+    c.stroke();c.lineTo(g.width,g.height);c.lineTo(0,g.height);c.fill();
+    c.fillStyle='rgba(23,24,26,.5)';c.font='10px '+ff();c.fillText('últimos 20 s · escala 0–1.000 mA',4,10);
+  }
+  const b=$('#bubble');
+  if(st.mode==='hablando'&&st.audio&&ANCH.boca){const q=projectP(ANCH.boca);
+    if(q){const f=clamp((NOW-st.audio.t0)/st.audio.dur,0,1), n=Math.ceil(st.audio.text.length*f);
+      b.innerHTML=`<b>🔊 ${st.audio.label}</b>${esc(st.audio.text.slice(0,n))}<span class="rest">${esc(st.audio.text.slice(n))}</span>`;
+      let x=clamp(q[0],200,W-200), y=clamp(q[1]-18,150,H-140); if(innerWidth<=980){x=VCX;y=205;}
+      b.style.left=x+'px'; b.style.top=y+'px'; b.classList.add('show');}
+  }else b.classList.remove('show');
+}
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function showInfo(id){
+  const P=PARTS[id]||NOPE[id], el=$('#info');
+  if(!P){el.classList.remove('show');return;}
+  el.innerHTML=`<div class="k">${PARTS[id]?'Parte seleccionada':'Lo que no tiene'}</div><h3>${P.n}</h3><div class="s">${P.s}</div><p>${P.q}</p><p class="s">${P.d}</p><p class="q"><b>Para pensar:</b> ${P.p}</p>`;
+  el.classList.add('show');
+}
+
+/* ----------------------------- CONTROLES --------------------------- */
+let tourOn=true, tourT=0, lastUser=-99, tourClicking=false, tourDriving=false;
+function userAct(){ if(tourClicking) return; lastUser=NOW; if(tourOn){tourOn=false;endTourUI();} }
+function setFocus(id,moveCam=true){
+  st.focus=(id && st.focus===id && !tourDriving)?null:id;
+  $$('#parts button').forEach(b=>b.classList.toggle('on',b.dataset.p===st.focus));
+  showInfo(st.focus);
+  if(moveCam && st.view==='armado') setCam(st.focus?PARTCAM[st.focus]:'tres');
+}
+function setView(v){st.view=v;$$('#views button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(v==='explode') setCam('explode'); else if(v==='corte') setCam('corte'); else setCam(st.focus?PARTCAM[st.focus]:'tres');}
+$('#parts').innerHTML=Object.entries(PARTS).map(([id,p])=>`<button data-p="${id}"><i style="background:${p.col}"></i><span>${p.n}<small>${p.s}</small></span></button>`).join('');
+$$('#parts button').forEach(b=>b.onclick=()=>{userAct();setFocus(b.dataset.p);});
+$$('[data-nope]').forEach(b=>b.onclick=()=>{userAct();setFocus(null,false);showInfo(b.dataset.nope);});
+$$('#views button').forEach(b=>b.onclick=()=>{userAct();setView(b.dataset.v);});
+$$('#cams button').forEach(b=>b.onclick=()=>{userAct();setCam(b.dataset.c);});
+$('#near').onclick=()=>{userAct();setNear(!st.near);};
+$('#cprev').onclick=()=>{userAct();st.cardSel=st.cardSel>1?st.cardSel-1:8;};
+$('#cnext').onclick=()=>{userAct();st.cardSel=st.cardSel<8?st.cardSel+1:1;};
+$('#card').onclick=()=>{userAct();placeCard(st.cardSel);};
+$('#pista').onclick=()=>{userAct();request('pista');};
+$('#docente').onclick=()=>{userAct();request('docente');};
+$('#vol').oninput=e=>{userAct();st.vol=e.target.value/100;};
+$('#voz').onclick=()=>{userAct();st.voz=!st.voz;$('#voz').classList.toggle('on',st.voz);if(!st.voz)try{speechSynthesis.cancel();}catch(e){}};
+$('#tour').onclick=()=>{ if(tourOn){tourOn=false;lastUser=NOW;endTourUI();} else startTour(); };
+addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase(), map={n:'#near',t:'#card',p:'#pista',d:'#docente',a:'#v-armado',e:'#v-explode',c:'#v-corte',arrowright:'#cnext',arrowleft:'#cprev'};
+  if(map[k]){$(map[k]).click();e.preventDefault();}
+  if('1234'.includes(k)&&k){userAct();setCam(['tres','frente','cara','arriba'][+k-1]);}
+});
+let drag=null;
+cv.addEventListener('pointerdown',e=>{userAct();drag={x:e.clientX,y:e.clientY,moved:0,yaw:camGoal.yaw,pitch:camGoal.pitch};cv.setPointerCapture(e.pointerId);cv.classList.add('drag');});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved=Math.max(drag.moved,Math.abs(dx)+Math.abs(dy));
+  camGoal.yaw=drag.yaw-dx*0.006;camGoal.pitch=clamp(drag.pitch+dy*0.005,-0.1,1.52);cam.yaw=camGoal.yaw;cam.pitch=camGoal.pitch;$$('#cams button').forEach(b=>b.classList.remove('on'));});
+cv.addEventListener('pointerup',e=>{cv.classList.remove('drag');if(drag&&drag.moved<5) pick(e.clientX,e.clientY);drag=null;});
+cv.addEventListener('wheel',e=>{userAct();camGoal.dist=clamp(camGoal.dist*Math.exp(e.deltaY*0.001),200,1800);e.preventDefault();},{passive:false});
+function pick(x,y){
+  for(let i=DRAWN.length-1;i>=0;i--){const it=DRAWN[i],f=it.f; if(f.line||f.dot||f.a<0.3||f.pick===false||!PARTS[f.part]) continue;
+    if(inPoly(x,y,it.sp)){setFocus(f.part);return;}}
+  setFocus(null);
+}
+function inPoly(x,y,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){if(((p[i][1]>y)!==(p[j][1]>y))&&(x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0]))c=!c;}return c;}
+
+/* ------------------------ RECORRIDO AUTOMÁTICO --------------------- */
+const capEl=$('#caption'), curEl=$('#cursor');
+let cur={x:innerWidth*0.6,y:innerHeight*0.6,fx:0,fy:0,tx:0,ty:0,t0:-9,t1:-9};
+const T=[
+  {t:0.0, cap:'Este es ARANDU, el robot tutor del aula. Ahora está dormido para ahorrar batería.', fn:()=>{setView('armado');setFocus(null);setCam('tres');}},
+  {t:5.5, cap:'Un alumno se acerca: el sensor de distancia de la frente lo detecta y ARANDU se despierta y saluda.', click:'#near', fn:()=>setFocus('presencia')},
+  {t:12.0, cap:'Cuatro servomotores mueven la cabeza y los brazos: así saluda, asiente y señala.', fn:()=>setFocus('motores')},
+  {t:17.0, cap:'El alumno apoya la tarjeta de la Actividad 1 en el círculo de la base: el lector NFC lee su código.', click:'#card', fn:()=>{st.cardSel=1;setFocus('lector');}},
+  {t:21.5, cap:'El cerebro sabe qué actividad es y pide el audio…', fn:()=>setFocus('cerebro')},
+  {t:24.5, cap:'…el reproductor lo busca en la microSD…', fn:()=>setFocus('voz')},
+  {t:27.0, cap:'…y ARANDU lee la consigna en voz alta, mientras los ojos y la boca se animan en su cara.', fn:()=>{setFocus(null);setCam('cara');}},
+  {t:34.5, cap:'¿Te trabaste? Apretás Pista en el pecho: ARANDU señala la tarjeta y te da una ayuda.', click:'#pista', fn:()=>{setFocus('botones',false);setCam('tres');}},
+  {t:41.5, cap:'Cambiás a la tarjeta de la Actividad 2 y ARANDU lee la nueva consigna.', click:'#card', fn:()=>{st.cardSel=2;setFocus(null);}},
+  {t:50.0, cap:'La maestra aprieta Docente y escucha el saber que se trabaja y la respuesta esperada.', click:'#docente', fn:()=>setFocus('botones',false)},
+  {t:58.0, cap:()=>`Dos pilas 18650 en la base le dan energía: alcanzan para unas ${Math.floor(clases(st.vol))} clases.`, fn:()=>setFocus('bateria')},
+  {t:64.0, cap:'Vista desarmada: estas son todas sus partes.', click:'#v-explode', fn:()=>setFocus(null,false)},
+  {t:71.5, cap:'Vista en corte: la carcasa se vuelve transparente y se ve cómo va todo adentro.', click:'#v-corte'},
+  {t:78.5, cap:'No tiene cámara ni micrófono y no usa internet: no junta datos de los chicos. ARANDU, el robot tutor.', click:'#v-armado', fn:()=>setNear(false)},
+  {t:87.0, end:true},
+];
+function resetSim(){stopAudio();st.near=false;$('#near').classList.remove('on');st.card={n:1,onPad:false,t0:-99,from:'mesa',read:true};st.cardRead=0;st.cardSel=1;
+  st.ev={greet:-99,read:-99,pista:-99,docente:-99};st.mode='dormido';}
+function startTour(){tourOn=true;tourT=0;T.forEach(e=>e.done=e.moved=false);$('#tour').classList.add('on');curEl.style.opacity=1;resetSim();}
+function endTourUI(){$('#tour').classList.remove('on');capEl.classList.remove('show');curEl.style.opacity=0;}
+function tourTick(dt){
+  if(!tourOn){ if(NOW-lastUser>25) startTour(); return; }
+  tourT+=dt;
+  for(const e of T){
+    if(e.click && !e.moved && tourT>=e.t-1.3){e.moved=true;const r=$(e.click).getBoundingClientRect();cur.fx=cur.x;cur.fy=cur.y;cur.tx=r.left+r.width*0.55;cur.ty=r.top+r.height*0.6;cur.t0=tourT;cur.t1=tourT+1.0;}
+    if(!e.done && tourT>=e.t){
+      e.done=true; if(e.end){startTour();return;}
+      tourDriving=true; if(e.fn) e.fn();
+      if(e.click){tourClicking=true;$(e.click).click();tourClicking=false;curEl.classList.remove('click');void curEl.offsetWidth;curEl.classList.add('click');}
+      tourDriving=false;
+      if(e.cap){capEl.textContent=typeof e.cap==='function'?e.cap():e.cap;capEl.classList.add('show');}
+    }
+  }
+  if(tourT<=cur.t1+0.01){const f=sm((tourT-cur.t0)/(cur.t1-cur.t0));cur.x=lerp(cur.fx,cur.tx,f);cur.y=lerp(cur.fy,cur.ty,f);}
+  curEl.style.transform=`translate(${cur.x-3}px,${cur.y-2}px)`;
+}
+
+/* ------------------------------ BUCLE ------------------------------ */
+let last=performance.now()/1000, hudT=0;
+function frame(){
+  const t=performance.now()/1000, dt=Math.min(0.05,t-last); last=t; NOW+=dt;
+  tourTick(dt);
+  const exT=st.view==='explode'?1:0, cutT=st.view==='corte'?1:0;
+  st.ex=lerp(st.ex,exT,1-Math.exp(-dt*3)); st.cut=lerp(st.cut,cutT,1-Math.exp(-dt*4));
+  if(Math.abs(st.ex-exT)<1e-3) st.ex=exT; if(Math.abs(st.cut-cutT)<1e-3) st.cut=cutT;
+  const kc=1-Math.exp(-dt*3.2);
+  cam.t=vlerp(cam.t,camGoal.t,kc); cam.yaw=lerp(cam.yaw,camGoal.yaw,kc); cam.pitch=lerp(cam.pitch,camGoal.pitch,kc); cam.dist=lerp(cam.dist,camGoal.dist,kc);
+  updateDevice(dt);
+  build(NOW); render(NOW);
+  hudT+=dt; grT+=dt; grAcc+=current(); grN++;
+  if(grT>1/12){grT=0;GR.shift();GR.push(grAcc/grN);grAcc=0;grN=0;}
+  if(hudT>0.08){hudT=0;hud();}
+  $('#mode').innerHTML=tourOn?'<b>●</b> Recorrido automático · tocá cualquier cosa para manejar':'Control manual · el recorrido vuelve tras 25 s sin tocar';
+  requestAnimationFrame(frame);
+}
+if(!CanvasRenderingContext2D.prototype.roundRect){CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h){this.rect(x,y,w,h);};}
+startTour();
+requestAnimationFrame(frame);
+window.__sim={st,setCam,setView,setFocus,setNear,placeCard,request,stopTour:()=>{tourOn=false;lastUser=1e9;endTourUI();}};
+</script>
+</body>
+</html>
